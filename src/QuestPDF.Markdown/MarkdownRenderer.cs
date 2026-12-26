@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Markdig.Extensions.Tables;
 using Markdig.Extensions.TaskLists;
 using Markdig.Syntax;
@@ -225,6 +226,10 @@ internal sealed class MarkdownRenderer : IComponent
 
     private TextDescriptor Render(ContainerInline inline, TextDescriptor text)
     {
+        // Nested inlines are rendered recursively and markdig does not limit the depth of nested emphasis.
+        // A stack overflow ends the process, this throws an exception that can be caught instead.
+        RuntimeHelpers.EnsureSufficientExecutionStack();
+
         foreach (var item in inline)
         {
             Render(item, text);
