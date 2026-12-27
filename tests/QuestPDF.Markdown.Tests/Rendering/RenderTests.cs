@@ -2,6 +2,7 @@ using QuestPDF.Drawing.Exceptions;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
+using QuestPDF.Markdown.Tests.Helpers;
 
 namespace QuestPDF.Markdown.Tests.Rendering;
 
@@ -211,7 +212,7 @@ internal sealed class RenderTests
 
         var markdown = ParsedMarkdownDocument.FromText(md);
 
-        await markdown.DownloadImages();
+        await markdown.DownloadImages(httpClient: LocalImageHandler.Client);
 
         var document = GenerateDocument(item => item.Markdown(markdown));
 
@@ -295,7 +296,7 @@ internal sealed class RenderTests
 
         var markdown = ParsedMarkdownDocument.FromText(md);
 
-        await markdown.DownloadImages();
+        await markdown.DownloadImages(httpClient: LocalImageHandler.Client);
 
         var document = GenerateDocument(item => item.Markdown(markdown));
 
@@ -311,7 +312,7 @@ internal sealed class RenderTests
 
         var markdown = ParsedMarkdownDocument.FromText(md);
 
-        await markdown.DownloadImages();
+        await markdown.DownloadImages(httpClient: LocalImageHandler.Client);
 
         var document = GenerateDocument(item =>
             item.Markdown(
@@ -418,8 +419,16 @@ internal sealed class RenderTests
             - List with `inline code` and **bold text**
             """;
 
+        // The default glyph font depends on the OS, use the same font everywhere
         var document = GenerateDocument(item =>
-            item.Markdown(md, options => options.CodeFont = NotoSansMono)
+            item.Markdown(
+                md,
+                options =>
+                {
+                    options.CodeFont = NotoSansMono;
+                    options.UnicodeGlyphFont = "Lato";
+                }
+            )
         );
 
         await Verify(document);
