@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using QuestPDF.Fluent;
 
 namespace QuestPDF.Markdown.Tests.Rendering;
@@ -8,23 +9,32 @@ internal sealed class NestingTests
     private const int StackSize = 1024 * 1024;
 
     [Test]
-    public async Task RendersNestedEmphasis()
+    public async Task RendersEmphasisNestedUpToLimit()
     {
-        var exception = RenderOnThread(NestedEmphasis(500));
+        var exception = RenderOnThread(NestedEmphasis(MarkdownRenderer.MaxInlineDepth));
 
         await Assert.That(exception).IsNull();
     }
 
     [Test]
-    public async Task ThrowsWhenEmphasisIsNestedTooDeep()
+    public async Task ThrowsWhenEmphasisIsNestedPastLimit()
     {
-        var exception = RenderOnThread(NestedEmphasis(20_000));
+        var exception = RenderOnThread(NestedEmphasis(MarkdownRenderer.MaxInlineDepth + 1));
 
-        await Assert.That(exception).IsNotNull();
+        await Assert.That(exception).IsTypeOf<ArgumentException>();
     }
 
     [Test]
-    public async Task ThrowsWhenImagesAreNestedTooDeep()
+    public async Task ThrowsWhenEmphasisIsNestedVeryDeep()
+    {
+        // Without a limit this overflows the stack and ends the process
+        var exception = RenderOnThread(NestedEmphasis(20_000));
+
+        await Assert.That(exception).IsTypeOf<ArgumentException>();
+    }
+
+    [Test]
+    public async Task ThrowsWhenImagesAreNestedVeryDeep()
     {
         const int levels = 5_000;
         var md =
@@ -34,7 +44,19 @@ internal sealed class NestingTests
 
         var exception = RenderOnThread(md);
 
-        await Assert.That(exception).IsNotNull();
+        await Assert.That(exception).IsTypeOf<ArgumentException>();
+    }
+
+    [Test]
+    public async Task ThrowsWhenStackIsTooSmall()
+    {
+        // On a very small stack the stack check is hit before the depth limit
+        var exception = RenderOnThread(
+            NestedEmphasis(MarkdownRenderer.MaxInlineDepth),
+            stackSize: 64 * 1024
+        );
+
+        await Assert.That(exception).IsTypeOf<InsufficientExecutionStackException>();
     }
 
     private static string NestedEmphasis(int levels)
@@ -43,9 +65,14 @@ internal sealed class NestingTests
         return $"{delimiters}a{delimiters}";
     }
 
-    private static InsufficientExecutionStackException? RenderOnThread(string md)
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "An unhandled exception on a thread ends the test process"
+    )]
+    private static Exception? RenderOnThread(string md, int stackSize = StackSize)
     {
-        InsufficientExecutionStackException? exception = null;
+        Exception? exception = null;
 
         var thread = new Thread(
             () =>
@@ -54,12 +81,12 @@ internal sealed class NestingTests
                 {
                     Document.Create(c => c.Page(p => p.Content().Markdown(md))).GeneratePdf();
                 }
-                catch (InsufficientExecutionStackException e)
+                catch (Exception e)
                 {
                     exception = e;
                 }
             },
-            StackSize
+            stackSize
         );
         thread.Start();
         thread.Join();

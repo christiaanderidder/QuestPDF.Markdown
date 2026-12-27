@@ -24,6 +24,11 @@ internal sealed class MarkdownRenderer : IComponent
     private readonly ParsedMarkdownDocument _document;
     private readonly TextProperties _textProperties = new();
 
+    // Markdig does not limit how deep inline elements (e.g. emphasis) can be nested, but they are rendered recursively.
+    // Limit the depth so the behaviour is the same on every platform and thread, regardless of the available stack size.
+    internal const int MaxInlineDepth = 256;
+    private int _inlineDepth;
+
     private MarkdownRenderer(
         ParsedMarkdownDocument document,
         Action<MarkdownRendererOptions>? configure = null
@@ -226,13 +231,26 @@ internal sealed class MarkdownRenderer : IComponent
 
     private TextDescriptor Render(ContainerInline inline, TextDescriptor text)
     {
-        // Nested inlines are rendered recursively and markdig does not limit the depth of nested emphasis.
-        // A stack overflow ends the process, this throws an exception that can be caught instead.
+        if (_inlineDepth >= MaxInlineDepth)
+            throw new ArgumentException(
+                $"Markdown inline elements are nested more than {MaxInlineDepth} levels deep."
+            );
+
+        // A stack overflow cannot be caught and ends the process, throw a catchable exception instead.
+        // This is a fallback for threads with a very small stack, the depth limit above should be hit first.
         RuntimeHelpers.EnsureSufficientExecutionStack();
 
-        foreach (var item in inline)
+        _inlineDepth++;
+        try
         {
-            Render(item, text);
+            foreach (var item in inline)
+            {
+                Render(item, text);
+            }
+        }
+        finally
+        {
+            _inlineDepth--;
         }
 
         return text;
