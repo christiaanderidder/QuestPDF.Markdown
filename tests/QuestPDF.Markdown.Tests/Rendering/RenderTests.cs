@@ -150,18 +150,13 @@ internal sealed class RenderTests
             - [ ] Task list item 3
             """;
 
-        var document = GenerateDocument(item =>
-            item.Markdown(
-                md,
-                options =>
-                {
-                    options.UnicodeGlyphFont = NotoSansSymbols2;
-                    options.UnorderedListGlyph = "🞴";
-                    options.TaskListCheckedGlyph = "🞚";
-                    options.TaskListUncheckedGlyph = "◇";
-                }
-            )
-        );
+        var document = GenerateDocument(item => item.Markdown(md, options =>
+            {
+                options.UnicodeGlyphFont = NotoSansSymbols2;
+                options.UnorderedListGlyph = "🞴";
+                options.TaskListCheckedGlyph = "🞚";
+                options.TaskListUncheckedGlyph = "◇";
+            }));
         await Verify(document);
     }
 
@@ -313,16 +308,11 @@ internal sealed class RenderTests
 
         await markdown.DownloadImages();
 
-        var document = GenerateDocument(item =>
-            item.Markdown(
-                markdown,
-                options =>
-                {
-                    options.MaxImageWidth = 200;
-                    options.MaxImageHeight = 50;
-                }
-            )
-        );
+        var document = GenerateDocument(item => item.Markdown(markdown, options =>
+            {
+                options.MaxImageWidth = 200;
+                options.MaxImageHeight = 50;
+            }));
 
         await Verify(document);
     }
@@ -432,16 +422,11 @@ internal sealed class RenderTests
             This is page [**{currentPage}**](https://example.com) / *{totalPages}*.
             """;
 
-        var document = GenerateDocument(item =>
-            item.Markdown(
-                md,
-                options =>
-                {
-                    options.AddTemplateTag("currentPage", t => t.CurrentPageNumber());
-                    options.AddTemplateTag("totalPages", t => t.TotalPages());
-                }
-            )
-        );
+        var document = GenerateDocument(item => item.Markdown(md, options =>
+            {
+                options.AddTemplateTag("currentPage", t => t.CurrentPageNumber());
+                options.AddTemplateTag("totalPages", t => t.TotalPages());
+            }));
 
         await Verify(document);
     }
